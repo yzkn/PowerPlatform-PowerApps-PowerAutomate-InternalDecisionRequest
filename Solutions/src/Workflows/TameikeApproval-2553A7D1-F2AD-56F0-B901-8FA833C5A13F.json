@@ -1,0 +1,736 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_tameike_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_tameike_approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_tameike_office365"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Tameike 管理者のメール (ya_tameike_adminmail)": {
+          "defaultValue": "なし",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_tameike_adminmail",
+            "description": "フローが失敗したときの通知の宛先。「なし」にすると通知しない"
+          }
+        }
+      },
+      "triggers": {
+        "申請中になったとき": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "ya_request",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ya_approvalstatus",
+              "subscriptionRequest/filterexpression": "ya_approvalstatus eq 128240006"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "終わりの理由を用意する": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "終わりの理由",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "条件付きを用意する": {
+          "runAfter": {
+            "終わりの理由を用意する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "条件付き",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "稟議の承認の処理": {
+          "runAfter": {
+            "条件付きを用意する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "申請": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_requests",
+                  "recordId": "@triggerOutputs()?['body/ya_requestid']"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "状況の値": {
+              "runAfter": {
+                "申請": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": {
+                "可決": 128240000,
+                "条件付可決": 128240001,
+                "保留": 128240002,
+                "差戻": 128240003,
+                "却下": 128240004,
+                "下書き": 128240005,
+                "申請中": 128240006,
+                "取り下げ": 128240007
+              }
+            },
+            "実行を記録する": {
+              "runAfter": {
+                "状況の値": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_requests",
+                  "recordId": "@triggerOutputs()?['body/ya_requestid']",
+                  "item/ya_approvalrun": "@workflow()?['run']?['name']",
+                  "item/ya_approvaldate": "@null"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "申請者": {
+              "runAfter": {
+                "実行を記録する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "recordId": "@outputs('申請')?['body/_createdby_value']",
+                  "$select": "fullname,internalemailaddress"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "承認経路": {
+              "runAfter": {
+                "申請者": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_ringiroutes",
+                  "$select": "ya_name,ya_order,_ya_approver_value",
+                  "$expand": "ya_approver($select=internalemailaddress,azureactivedirectoryobjectid,isdisabled)",
+                  "$filter": "statecode eq 0 and (ya_minprice eq null or ya_minprice le @{coalesce(outputs('申請')?['body/ya_price_base'], 0)})",
+                  "$orderby": "ya_order asc,ya_name asc"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "本人を除いた経路": {
+              "runAfter": {
+                "承認経路": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('承認経路')?['body/value']",
+                "where": "@not(or(equals(item()?['_ya_approver_value'], outputs('申請')?['body/_createdby_value']), equals(coalesce(item()?['ya_approver']?['azureactivedirectoryobjectid'], '-'), coalesce(outputs('申請')?['body/_ya_proposer_value'], ''))))"
+              }
+            },
+            "依頼できない段階": {
+              "runAfter": {
+                "本人を除いた経路": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('本人を除いた経路')",
+                "where": "@or(equals(item()?['ya_approver']?['isdisabled'], true), empty(item()?['ya_approver']?['internalemailaddress']))"
+              }
+            },
+            "入力の不備": {
+              "runAfter": {
+                "依頼できない段階": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('申請')?['body/ya_subject']), 'Subject を入力してください。', if(equals(outputs('申請')?['body/ya_price'], null), 'Price を入力してください。', if(empty(body('本人を除いた経路')), '申請者のほかに、この金額の承認者が登録されていません。承認経路を確かめてください。', if(greater(length(body('本人を除いた経路')), 4), '承認の段階が 4 つを超えています。承認経路を確かめてください。', if(not(empty(body('依頼できない段階'))), concat('承認者が無効か、メールアドレスがありません: ', first(body('依頼できない段階'))?['ya_name']), '')))))"
+            },
+            "承認を求められるとき": {
+              "runAfter": {
+                "入力の不備": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@outputs('入力の不備')",
+                  ""
+                ]
+              },
+              "actions": {
+                "段階ごとに": {
+                  "runAfter": {},
+                  "type": "Foreach",
+                  "foreach": "@body('本人を除いた経路')",
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "actions": {
+                    "まだ終わっていないとき": {
+                      "runAfter": {},
+                      "type": "If",
+                      "expression": {
+                        "equals": [
+                          "@variables('終わりの理由')",
+                          ""
+                        ]
+                      },
+                      "actions": {
+                        "承認者を記録する": {
+                          "runAfter": {},
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateOnlyRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "ya_requests",
+                              "recordId": "@triggerOutputs()?['body/ya_requestid']",
+                              "item/ya_currentapprover@odata.bind": "/systemusers(@{items('段階ごとに')?['_ya_approver_value']})"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        },
+                        "承認者に回答を求めて待つ": {
+                          "runAfter": {
+                            "承認者を記録する": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "OpenApiConnectionWebhook",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_approvals",
+                              "operationId": "StartAndWaitForAnApproval",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                            },
+                            "parameters": {
+                              "approvalType": "CustomResponse",
+                              "WebhookApprovalCreationInput/responseOptions": [
+                                "可決",
+                                "条件付可決",
+                                "保留",
+                                "差戻",
+                                "却下"
+                              ],
+                              "WebhookApprovalCreationInput/title": "稟議の承認: @{outputs('申請')?['body/ya_subject']}",
+                              "WebhookApprovalCreationInput/assignedTo": "@{items('段階ごとに')?['ya_approver']?['internalemailaddress']};",
+                              "WebhookApprovalCreationInput/details": "段階: @{items('段階ごとに')?['ya_name']}\n\nID: @{outputs('申請')?['body/ya_id']}\n\n発注先: @{outputs('申請')?['body/ya_seller']}\n\n金額 (基本通貨): @{formatNumber(outputs('申請')?['body/ya_price_base'], '#,##0.##')}\n\n支払方法: @{outputs('申請')?['body/ya_paymentmethod']}\n\n添付ファイル: @{if(empty(outputs('申請')?['body/ya_attachment']), 'なし', 'あり (アプリで確認してください)')}\n\n申請者: @{outputs('申請者')?['body/fullname']}\n\n@{outputs('申請')?['body/ya_summary']}",
+                              "WebhookApprovalCreationInput/requestor": "@{outputs('申請者')?['body/internalemailaddress']};",
+                              "WebhookApprovalCreationInput/enableNotifications": true,
+                              "WebhookApprovalCreationInput/enableReassignment": true
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "limit": {
+                            "timeout": "P7D"
+                          }
+                        },
+                        "回答の後の申請": {
+                          "runAfter": {
+                            "承認者に回答を求めて待つ": [
+                              "Succeeded",
+                              "TimedOut"
+                            ]
+                          },
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "GetItem",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "ya_requests",
+                              "recordId": "@triggerOutputs()?['body/ya_requestid']"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        },
+                        "回答の扱い": {
+                          "runAfter": {
+                            "回答の後の申請": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "Compose",
+                          "inputs": "@if(not(and(equals(outputs('回答の後の申請')?['body/ya_approvalstatus'], 128240006), equals(outputs('回答の後の申請')?['body/ya_approvalrun'], workflow()?['run']?['name']))), '中止', if(empty(outputs('承認者に回答を求めて待つ')?['body/outcome']), '時間切れ', if(not(equals(concat(string(outputs('申請')?['body/ya_subject']), '|', string(outputs('申請')?['body/ya_summary']), '|', string(outputs('申請')?['body/ya_seller']), '|', string(outputs('申請')?['body/ya_price']), '|', string(outputs('申請')?['body/_transactioncurrencyid_value']), '|', string(outputs('申請')?['body/ya_paymentmethod']), '|', string(outputs('申請')?['body/ya_attachment'])), concat(string(outputs('回答の後の申請')?['body/ya_subject']), '|', string(outputs('回答の後の申請')?['body/ya_summary']), '|', string(outputs('回答の後の申請')?['body/ya_seller']), '|', string(outputs('回答の後の申請')?['body/ya_price']), '|', string(outputs('回答の後の申請')?['body/_transactioncurrencyid_value']), '|', string(outputs('回答の後の申請')?['body/ya_paymentmethod']), '|', string(outputs('回答の後の申請')?['body/ya_attachment'])))), '内容の変更', outputs('承認者に回答を求めて待つ')?['body/outcome'])))"
+                        },
+                        "回答を記録するとき": {
+                          "runAfter": {
+                            "回答の扱い": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "If",
+                          "expression": {
+                            "and": [
+                              {
+                                "not": {
+                                  "equals": [
+                                    "@outputs('回答の扱い')",
+                                    "中止"
+                                  ]
+                                }
+                              },
+                              {
+                                "not": {
+                                  "equals": [
+                                    "@empty(outputs('承認者に回答を求めて待つ')?['body/outcome'])",
+                                    true
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "回答をコメントに記録する": {
+                              "runAfter": {},
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "CreateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "ya_approvercomments",
+                                  "item/ya_id": "@concat(outputs('申請')?['body/ya_id'], ' ', items('段階ごとに')?['ya_name'])",
+                                  "item/ya_Request@odata.bind": "/ya_requests(@{triggerOutputs()?['body/ya_requestid']})",
+                                  "item/ya_stepname": "@items('段階ごとに')?['ya_name']",
+                                  "item/ya_comments": "@first(outputs('承認者に回答を求めて待つ')?['body/responses'])?['comments']",
+                                  "item/ya_result": "@outputs('状況の値')?[outputs('承認者に回答を求めて待つ')?['body/outcome']]",
+                                  "item/ya_approver@odata.bind": "/systemusers(@{items('段階ごとに')?['_ya_approver_value']})",
+                                  "item/ya_responder": "@first(outputs('承認者に回答を求めて待つ')?['body/responses'])?['responder']?['displayName']"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {}
+                          }
+                        },
+                        "条件が付いたとき": {
+                          "runAfter": {
+                            "回答を記録するとき": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "If",
+                          "expression": {
+                            "equals": [
+                              "@outputs('回答の扱い')",
+                              "条件付可決"
+                            ]
+                          },
+                          "actions": {
+                            "条件付きにする": {
+                              "runAfter": {},
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "条件付き",
+                                "value": true
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {}
+                          }
+                        },
+                        "次の段階に進まないとき": {
+                          "runAfter": {
+                            "条件が付いたとき": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "If",
+                          "expression": {
+                            "not": {
+                              "or": [
+                                {
+                                  "equals": [
+                                    "@outputs('回答の扱い')",
+                                    "可決"
+                                  ]
+                                },
+                                {
+                                  "equals": [
+                                    "@outputs('回答の扱い')",
+                                    "条件付可決"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "actions": {
+                            "承認を終える": {
+                              "runAfter": {},
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "終わりの理由",
+                                "value": "@outputs('回答の扱い')"
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {}
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "結果": {
+              "runAfter": {
+                "承認を求められるとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(not(equals(outputs('入力の不備'), '')), '差戻', if(equals(variables('終わりの理由'), ''), if(variables('条件付き'), '条件付可決', '可決'), if(or(equals(variables('終わりの理由'), '時間切れ'), equals(variables('終わりの理由'), '内容の変更')), '差戻', variables('終わりの理由'))))"
+            },
+            "差戻の理由": {
+              "runAfter": {
+                "結果": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(not(equals(outputs('入力の不備'), '')), outputs('入力の不備'), if(equals(variables('終わりの理由'), '時間切れ'), '7 日の間に承認者の回答がありませんでした。承認者に確かめて、もう一度申請してください。', if(equals(variables('終わりの理由'), '内容の変更'), '承認を待っている間に、稟議の内容が変更されました。内容を確かめて、もう一度申請してください。', '')))"
+            },
+            "取り下げられていないとき": {
+              "runAfter": {
+                "差戻の理由": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@outputs('結果')",
+                    "中止"
+                  ]
+                }
+              },
+              "actions": {
+                "フローが差し戻すとき": {
+                  "runAfter": {},
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('差戻の理由')",
+                        ""
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "理由をコメントに記録する": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "ya_approvercomments",
+                          "item/ya_id": "@concat(outputs('申請')?['body/ya_id'], ' ', '自動の確認')",
+                          "item/ya_Request@odata.bind": "/ya_requests(@{triggerOutputs()?['body/ya_requestid']})",
+                          "item/ya_stepname": "@'自動の確認'",
+                          "item/ya_comments": "@outputs('差戻の理由')",
+                          "item/ya_result": 128240003
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                },
+                "結果を記録する": {
+                  "runAfter": {
+                    "フローが差し戻すとき": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateOnlyRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "ya_requests",
+                      "recordId": "@triggerOutputs()?['body/ya_requestid']",
+                      "item/ya_approvalstatus": "@outputs('状況の値')?[outputs('結果')]",
+                      "item/ya_approvaldate": "@if(contains(outputs('結果'), '可決'), utcNow(), null)"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "結果を申請者に知らせる": {
+                  "runAfter": {
+                    "結果を記録する": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@outputs('申請者')?['body/internalemailaddress']",
+                      "emailMessage/Subject": "[稟議] @{outputs('結果')}: @{outputs('申請')?['body/ya_subject']}",
+                      "emailMessage/Body": "<p>@{replace(replace(coalesce(outputs('申請者')?['body/fullname'], ''), '&', '&amp;'), '<', '&lt;')} さん</p><p>稟議「@{replace(replace(coalesce(outputs('申請')?['body/ya_subject'], ''), '&', '&amp;'), '<', '&lt;')}」(ID: @{replace(replace(coalesce(outputs('申請')?['body/ya_id'], ''), '&', '&amp;'), '<', '&lt;')}) の結果は「@{outputs('結果')}」です。</p><p>@{replace(replace(coalesce(outputs('差戻の理由'), ''), '&', '&amp;'), '<', '&lt;')}</p><p>承認者のコメントは、アプリの稟議の画面で確認してください。</p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "終わりの申請": {
+              "runAfter": {
+                "取り下げられていないとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_requests",
+                  "recordId": "@triggerOutputs()?['body/ya_requestid']"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "この実行の申請のとき": {
+              "runAfter": {
+                "終わりの申請": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@outputs('終わりの申請')?['body/ya_approvalrun']",
+                  "@workflow()?['run']?['name']"
+                ]
+              },
+              "actions": {
+                "現在の承認者を外す": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateOnlyRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "ya_requests",
+                      "recordId": "@triggerOutputs()?['body/ya_requestid']",
+                      "item/ya_currentapprover@odata.bind": "@null"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "稟議の承認の処理": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "管理者のメールがあるとき": {
+              "runAfter": {},
+              "type": "If",
+              "expression": {
+                "contains": [
+                  "@parameters('Tameike 管理者のメール (ya_tameike_adminmail)')",
+                  "@@"
+                ]
+              },
+              "actions": {
+                "管理者に通知する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('Tameike 管理者のメール (ya_tameike_adminmail)')",
+                      "emailMessage/Subject": "[Tameike] 承認の処理に失敗しました",
+                      "emailMessage/Body": "<p>フロー「稟議の承認」の実行に失敗しました。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "管理者のメールがあるとき": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut",
+                  "Skipped"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "承認の処理に失敗しました"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

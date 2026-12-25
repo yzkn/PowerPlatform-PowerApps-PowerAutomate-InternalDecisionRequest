@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_ya_approvercomment" />
+  <EntityRelationship Name="business_unit_ya_request" />
+  <EntityRelationship Name="FileAttachment_ya_Request_ya_Attachment" />
+  <EntityRelationship Name="lk_ya_approvercomment_createdby" />
+  <EntityRelationship Name="lk_ya_approvercomment_modifiedby" />
+  <EntityRelationship Name="lk_ya_request_createdby" />
+  <EntityRelationship Name="lk_ya_request_modifiedby" />
+  <EntityRelationship Name="owner_ya_approvercomment" />
+  <EntityRelationship Name="owner_ya_request" />
+  <EntityRelationship Name="team_ya_approvercomment" />
+  <EntityRelationship Name="team_ya_request" />
+  <EntityRelationship Name="TransactionCurrency_ya_Request" />
+  <EntityRelationship Name="user_ya_approvercomment" />
+  <EntityRelationship Name="user_ya_request" />
+  <EntityRelationship Name="ya_ApproverComment_ya_Request_ya_Request" />
+  <EntityRelationship Name="ya_Request_Proposer_aaduser" />
+  <EntityRelationship Name="ya_request_ya_currentapprover_systemuser" />
+  <EntityRelationship Name="ya_approvercomment_ya_approver_systemuser" />
+  <EntityRelationship Name="ya_ringiroute_ya_approver_systemuser" />
+</EntityRelationships>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ya_approvalstatus" localizedName="ApprovalStatus" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <ExternalTypeName></ExternalTypeName>
+  <displaynames>
+    <displayname description="ApprovalStatus" languagecode="1041" />
+  </displaynames>
+  <options>
+    <option value="128240005" ExternalValue="">
+      <labels>
+        <label description="下書き" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240006" ExternalValue="">
+      <labels>
+        <label description="申請中" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240000" ExternalValue="">
+      <labels>
+        <label description="可決" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240001" ExternalValue="">
+      <labels>
+        <label description="条件付可決" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240002" ExternalValue="">
+      <labels>
+        <label description="保留" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240003" ExternalValue="">
+      <labels>
+        <label description="差戻" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240004" ExternalValue="">
+      <labels>
+        <label description="却下" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="128240007" ExternalValue="">
+      <labels>
+        <label description="取り下げ" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+  </options>
+</optionset>
