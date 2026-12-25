@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{d40d1018-f9f3-5bb3-b49a-6516dc12a615}</savedqueryid>
+    <layoutxml><grid name="resultset" jump="ya_name" select="1" icon="1" preview="1"><row name="result" id="ya_ringirouteid">
+      <cell name="ya_order" width="80" /><cell name="ya_name" width="200" /><cell name="ya_minprice" width="140" /><cell name="ya_approver" width="200" />
+    </row></grid></layoutxml>
+    <querytype>0</querytype>
+    <fetchxml><fetch version="1.0" mapping="logical"><entity name="ya_ringiroute">
+      <attribute name="ya_ringirouteid" /><attribute name="ya_order" /><attribute name="ya_name" /><attribute name="ya_minprice" /><attribute name="ya_approver" />
+      <filter type="and"><condition attribute="statecode" operator="eq" value="0" /></filter>
+      <order attribute="ya_order" descending="false" />
+    </entity></fetch></fetchxml>
+    <IntroducedVersion>1.1.0.0</IntroducedVersion>
+    <LocalizedNames><LocalizedName description="有効な承認経路" languagecode="1041" /></LocalizedNames>
+  </savedquery>
+</savedqueries>
